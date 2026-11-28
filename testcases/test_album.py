@@ -208,6 +208,62 @@ class TestAlbumApi:
         )
         a.finish()
 
+    @allure.story("删除相册后列表一致性")
+    def test_list_consistency_after_delete(self, client):
+        """删除相册后 total 递减 1，列表长度与 total 一致，相册名与 ID 都不再出现"""
+        album = AlbumApi(client)
+        created = album.create_folder("删除一致性相册").json()["data"]
+
+        before = album.list_folders().json()["data"]
+        a0 = AssertHandler()
+        a0.contains(
+            [f["folder_id"] for f in before["list"]], created["folder_id"], "删除前相册在列表中"
+        )
+        a0.finish()
+
+        deleted = album.delete_folder(created["folder_id"]).json()
+        after = album.list_folders().json()["data"]
+
+        a = AssertHandler()
+        a.eq(deleted["code"], 200, "删除成功")
+        a.eq(after["total"], before["total"] - 1, "total 递减 1")
+        a.eq(after["total"], len(after["list"]), "total 与列表长度一致")
+        a.eq(
+            created["folder_id"] in [f["folder_id"] for f in after["list"]],
+            False,
+            "被删相册ID不在列表中",
+        )
+        a.eq(created["name"] in [f["name"] for f in after["list"]], False, "被删名称不在列表中")
+        a.finish()
+
+    @allure.story("删除图片后相册图片数量回落")
+    def test_image_count_after_delete(self, client):
+        """上传使 image_count 递增，删除后回落到上传前的值，图片列表总数同步减少"""
+        album = AlbumApi(client)
+
+        def folder_of(folder_id):
+            return next(
+                f
+                for f in album.list_folders().json()["data"]["list"]
+                if f["folder_id"] == folder_id
+            )
+
+        before = folder_of(1001)["image_count"]
+        before_images = album.list_images(1001).json()["data"]["total"]
+
+        img_id = album.upload(1001, "count_delete.jpg").json()["data"]["img_id"]
+        uploaded = folder_of(1001)["image_count"]
+
+        album.delete(img_id).json()
+        after = folder_of(1001)["image_count"]
+        after_images = album.list_images(1001).json()["data"]["total"]
+
+        a = AssertHandler()
+        a.eq(uploaded, before + 1, "上传后 image_count 递增 1")
+        a.eq(after, before, "删除后 image_count 回落到原值")
+        a.eq(after_images, before_images, "相册内图片总数同步回落")
+        a.finish()
+
     @allure.story("上传后相册图片数量递增")
     def test_image_count_after_upload(self, client):
         """列表里的 image_count 随上传同步变化"""
