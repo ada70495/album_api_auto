@@ -3,7 +3,7 @@
 相册后台接口的自动化测试工程，覆盖相册文件夹的创建、列表、重命名、删除，以及相册内图片的上传、查询、删除。
 技术栈：Python 3.13 + requests + pytest + PyYAML + Allure + loguru，被测服务用 Flask 起在本地。
 
-被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），8 个业务接口，带参数校验、权限判断和会话状态，默认 9000 端口。用例全部打向这个本机服务，当前 24 条。
+被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），8 个业务接口，带参数校验、权限判断和会话状态，默认 9000 端口。用例全部打向这个本机服务，当前 26 条。
 
 ## 环境要求
 
@@ -67,7 +67,7 @@ pytest testcases/test_album.py -k 重命名
 正常输出结尾：
 
 ```
-============================= 24 passed in 0.71s ==============================
+============================= 26 passed in 1.00s ==============================
 ```
 
 服务单独起的时候，先确认它活着：
@@ -179,6 +179,8 @@ pytest
 | `test_image_count_after_upload` | 1 | 上传后 `image_count` 递增 1 |
 | `test_list_consistency_after_delete` | 1 | 删除相册后 total 递减、与列表长度一致、名称与 ID 均移除 |
 | `test_image_count_after_delete` | 1 | 删除图片后 `image_count` 回落、相册内图片总数同步减少 |
+| `test_image_count_kept_after_rename` | 1 | 重命名后 `image_count` 与图片总数都不变，新名称出现在列表中 |
+| `test_duplicate_image_name_upload` | 1 | 同名图片重复上传各自生成 `img_id`，相册内保留两条同名记录 |
 
 ## 新增一条用例
 

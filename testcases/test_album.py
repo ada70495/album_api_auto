@@ -283,3 +283,61 @@ class TestAlbumApi:
         a = AssertHandler()
         a.eq(after, before + 1, "image_count 递增 1")
         a.finish()
+
+    @allure.story("重命名后保留图片数量")
+    def test_image_count_kept_after_rename(self, client):
+        """改名只换名称，图片仍按 folder_id 归属原相册，image_count 与图片总数都不变"""
+        album = AlbumApi(client)
+        folder_id = album.create_folder("改名计数相册").json()["data"]["folder_id"]
+        album.upload(folder_id, "keep_one.jpg")
+        album.upload(folder_id, "keep_two.png")
+
+        def folder_of(fid):
+            return next(
+                f
+                for f in album.list_folders().json()["data"]["list"]
+                if f["folder_id"] == fid
+            )
+
+        before_count = folder_of(folder_id)["image_count"]
+        before_images = album.list_images(folder_id).json()["data"]["total"]
+
+        renamed = album.rename_folder(folder_id, "改名后计数相册").json()
+        after = folder_of(folder_id)
+        after_images = album.list_images(folder_id).json()["data"]["total"]
+
+        a = AssertHandler()
+        a.eq(renamed["code"], 200, "业务码")
+        a.eq(before_count, 2, "预置两张图片")
+        a.eq(after["name"], "改名后计数相册", "列表内的新名称")
+        a.eq(after["image_count"], before_count, "重命名后 image_count 不变")
+        a.eq(after_images, before_images, "相册内图片总数不变")
+        a.finish()
+
+    @allure.story("同名图片重复上传")
+    def test_duplicate_image_name_upload(self, client):
+        """同一相册内不按名称去重：同名图片各自生成 img_id，图片计数累加"""
+        album = AlbumApi(client)
+        folder_id = album.create_folder("同名上传相册").json()["data"]["folder_id"]
+
+        first = album.upload(folder_id, "repeat_name.jpg").json()
+        second = album.upload(folder_id, "repeat_name.jpg").json()
+
+        a = AssertHandler()
+        a.eq(first["code"], 200, "第一次上传业务码")
+        a.eq(second["code"], 200, "第二次上传业务码")
+        a.eq(first["data"]["img_name"], second["data"]["img_name"], "两次上传名称一致")
+        a.eq(
+            first["data"]["img_id"] != second["data"]["img_id"], True, "两次上传生成不同 img_id"
+        )
+        a.finish()
+
+        images = album.list_images(folder_id).json()["data"]
+        a2 = AssertHandler()
+        a2.eq(images["total"], 2, "同名图片都留在相册内")
+        a2.eq(
+            len([i for i in images["list"] if i["img_name"] == "repeat_name.jpg"]),
+            2,
+            "列表中同名记录为两条",
+        )
+        a2.finish()
