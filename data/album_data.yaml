@@ -37,6 +37,12 @@ create_folder:
       expect:
         code: 409
         msg: "已存在"
+    - case_name: "相册名含emoji与下划线-正常创建"
+      json:
+        name: "🎈_旅行相册"
+        sort: 2
+      expect:
+        code: 200
     - case_name: "排序值超出范围-参数异常"
       json:
         name: "排序越界相册"

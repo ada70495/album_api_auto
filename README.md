@@ -3,7 +3,7 @@
 相册后台接口的自动化测试工程，覆盖相册文件夹的创建、列表、重命名、删除，以及相册内图片的上传、查询、删除。
 技术栈：Python 3.13 + requests + pytest + PyYAML + Allure + loguru，被测服务用 Flask 起在本地。
 
-被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），8 个业务接口，带参数校验、权限判断和会话状态，默认 9000 端口。用例全部打向这个本机服务，当前 26 条。
+被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），8 个业务接口，带参数校验、权限判断和会话状态，默认 9000 端口。用例全部打向这个本机服务，当前 28 条。
 
 ## 环境要求
 
@@ -67,7 +67,7 @@ pytest testcases/test_album.py -k 重命名
 正常输出结尾：
 
 ```
-============================= 26 passed in 1.00s ==============================
+============================= 28 passed in 1.15s ==============================
 ```
 
 服务单独起的时候，先确认它活着：
@@ -149,8 +149,8 @@ pytest
 | 模块 | 方法 | 路径 | 主要校验 |
 | --- | --- | --- | --- |
 | 登录 | POST | `/user/login` | 用户名空 → 400；密码错 → 401 |
-| 文件夹 | POST | `/album/folder/create` | 名称空、只有空格、超过 20 字、重名 409、排序值 0-100 |
-| 文件夹 | GET | `/album/folder/list` | 返回 `total` 与 `list`，每项带 `image_count`，按 `sort` 排序 |
+| 文件夹 | POST | `/album/folder/create` | 名称空、只有空格、超过 20 字、重名 409、排序值 0-100；名称可含 emoji 与下划线 |
+| 文件夹 | GET | `/album/folder/list` | 返回 `total` 与 `list`，每项带 `image_count`，按 `sort` 升序，同值时按 `folder_id` 递增 |
 | 文件夹 | POST | `/album/folder/rename` | 相册不存在 404；重名 409 |
 | 文件夹 | DELETE | `/album/folder/delete` | 不存在 404；相册内仍有图片 409 |
 | 图片 | POST | `/album/upload` | 相册越权 403；名称空 400；扩展名白名单；大小上限 5120KB |
@@ -164,7 +164,7 @@ pytest
 
 | 用例 | 条数 | 覆盖点 |
 | --- | --- | --- |
-| `test_create_folder` | 6 | 正常创建、名空、只有空格、26 字超限、重名 409、排序越界 |
+| `test_create_folder` | 7 | 正常创建、名空、只有空格、26 字超限、重名 409、排序越界、名称含 emoji 与下划线 |
 | `test_list_folders` | 1 | 总数与列表长度一致、含图片数量、新建项可见 |
 | `test_rename_folder` | 1 | 改名成功、列表中新名生效、旧名消失 |
 | `test_rename_folder_not_exist` | 1 | 404 |
@@ -176,6 +176,7 @@ pytest
 | `test_list_images_folder_not_exist` | 1 | 403 |
 | `test_delete_image` | 1 | 删除成功 + 重复删除 400 |
 | `test_list_sort_boundary` | 1 | sort 取 0 与 100 两端，列表按 sort 升序 |
+| `test_sort_middle_value_order` | 1 | sort=50 排在 30 与 100 之间，两个同值相册相邻且按 `folder_id` 递增 |
 | `test_image_count_after_upload` | 1 | 上传后 `image_count` 递增 1 |
 | `test_list_consistency_after_delete` | 1 | 删除相册后 total 递减、与列表长度一致、名称与 ID 均移除 |
 | `test_image_count_after_delete` | 1 | 删除图片后 `image_count` 回落、相册内图片总数同步减少 |
@@ -194,16 +195,16 @@ create_folder:
   uri: "/album/folder/create"
   method: "POST"
   cases:
-    - case_name: "名称含 emoji-正常创建"
+    - case_name: "名称含括号-正常创建"
       json:
-        name: "旅行📷"
+        name: "旅行(2026)"
         sort: 2
       expect:
         code: 200
 ```
 
 ```powershell
-pytest testcases/test_album.py -k "emoji"
+pytest testcases/test_album.py -k "test_create_folder"
 ```
 
 `expect.msg` 可选，写了就检查提示文案是否包含该关键字，不写只比业务码。
@@ -331,3 +332,4 @@ docker compose down
 - 断言用 `AssertHandler` 而不是原生 `assert`，失败信息是自定义汇总格式；IDE 无法跳转到失败行。
 - 图片上传只校验名称、扩展名和大小，没有真正解析图片内容，也没有分片上传和断点续传。
 - 相册列表一次返回全部，没有实现分页。
+

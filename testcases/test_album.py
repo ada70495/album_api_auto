@@ -236,6 +236,25 @@ class TestAlbumApi:
         a.eq(created["name"] in [f["name"] for f in after["list"]], False, "被删名称不在列表中")
         a.finish()
 
+    @allure.story("排序中间值的列表位置")
+    def test_sort_middle_value_order(self, client):
+        """sort 取中间值 50：排在 30 之后、100 之前；两本同为 50 的相册相邻，先建的在前"""
+        album = AlbumApi(client)
+        first_50 = album.create_folder("中段排序相册A", sort=50).json()["data"]
+        mid_30 = album.create_folder("中段排序相册B", sort=30).json()["data"]
+        second_50 = album.create_folder("中段排序相册C", sort=50).json()["data"]
+        max_100 = album.create_folder("中段排序相册D", sort=100).json()["data"]
+
+        items = album.list_folders().json()["data"]["list"]
+        pos = {f["folder_id"]: i for i, f in enumerate(items)}
+
+        a = AssertHandler()
+        a.gt(pos[first_50["folder_id"]], pos[mid_30["folder_id"]], "sort=50 排在 sort=30 之后")
+        a.gt(pos[max_100["folder_id"]], pos[second_50["folder_id"]], "sort=50 排在 sort=100 之前")
+        a.eq(pos[second_50["folder_id"]], pos[first_50["folder_id"]] + 1, "两个 sort=50 相邻")
+        a.gt(second_50["folder_id"], first_50["folder_id"], "同排序值时 folder_id 递增")
+        a.finish()
+
     @allure.story("删除图片后相册图片数量回落")
     def test_image_count_after_delete(self, client):
         """上传使 image_count 递增，删除后回落到上传前的值，图片列表总数同步减少"""
